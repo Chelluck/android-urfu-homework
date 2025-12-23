@@ -6,14 +6,16 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.hw_3.screens.Screen1
-import com.example.hw_3.viewmodel.JokeViewModel
+import com.example.hw_3.presentation.viewmodel.JokeViewModel
+import com.example.hw_3.presentation.viewmodel.JokeViewModelFactory
+import androidx.lifecycle.viewmodel.compose.viewModel
 
 
 @Composable
 fun NavigationGraph(
     navController: NavHostController,
     onBottomBarVisibilityChanged: (Boolean) -> Unit,
-    jokeViewModel: JokeViewModel
+    jokeViewModel: JokeViewModel = viewModel(factory = JokeViewModelFactory())
 ) {
     NavHost(navController, startDestination = Routes.Welcome.route) {
         composable(Routes.Welcome.route) {

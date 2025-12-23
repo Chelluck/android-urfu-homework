@@ -23,8 +23,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
-import com.example.hw_3.data.Joke
-import com.example.hw_3.viewmodel.JokeViewModel
+import com.example.hw_3.domain.model.JokeDomain
+import com.example.hw_3.presentation.viewmodel.JokeViewModel
 import com.example.hw_3.ui.theme.JokePrimary
 import com.example.hw_3.ui.theme.JokeSecondary
 import com.example.hw_3.ui.theme.JokeTertiary
@@ -131,7 +131,7 @@ fun JokeDetailScreen(
 
 @Composable
 fun JokeDetailContent(
-    joke: Joke,
+    joke: JokeDomain,
     index: Int,
     modifier: Modifier = Modifier,
     scale: Float = 1f
