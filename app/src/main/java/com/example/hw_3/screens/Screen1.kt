@@ -1,7 +1,8 @@
 package com.example.hw_3.screens
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -10,6 +11,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,27 +23,55 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavHostController
 import com.example.hw_3.Routes
-import com.example.hw_3.data.Joke
-import com.example.hw_3.viewmodel.JokeViewModel
+import com.example.hw_3.data.datastore.FilterPreferencesManager
+import com.example.hw_3.domain.model.JokeDomain
+import com.example.hw_3.presentation.viewmodel.JokeViewModel
+import com.example.hw_3.presentation.viewmodel.JokeViewModelFactory
+import com.example.hw_3.presentation.viewmodel.FavoritesViewModel
+import com.example.hw_3.presentation.viewmodel.FavoritesViewModelFactory
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.hw_3.ui.theme.JokePrimary
 import com.example.hw_3.ui.theme.JokeSecondary
 import com.example.hw_3.ui.theme.JokeTertiary
+import kotlinx.coroutines.launch
 
 @Composable
 fun Screen1(
     navController: NavHostController,
-    viewModel: JokeViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    viewModel: JokeViewModel = viewModel(factory = JokeViewModelFactory())
 ) {
+    val context = LocalContext.current
+    val preferencesManager = remember { FilterPreferencesManager(context) }
+    val coroutineScope = rememberCoroutineScope()
+    
+    // ViewModel для избранного
+    val favoritesViewModel: FavoritesViewModel = viewModel(
+        factory = FavoritesViewModelFactory(context)
+    )
+    
     val jokes by viewModel.jokes.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
+    
+    // Отслеживаем активные фильтры для показа индикатора
+    val savedFilters by preferencesManager.filterPreferences.collectAsState(
+        initial = com.example.hw_3.data.model.FilterPreferences()
+    )
+    val hasActiveFilters = savedFilters.jokeType != "all" || 
+                          savedFilters.jokeCount != 5 || 
+                          savedFilters.searchText.isNotBlank()
 
-    // Автоматически загружаем шутки при первом открытии экрана
+    // Загружаем сохраненные фильтры и применяем их при первом открытии экрана
+    var hasLoadedInitialFilters by remember { mutableStateOf(false) }
+    
     LaunchedEffect(Unit) {
-        if (jokes.isEmpty() && !isLoading) {
-            viewModel.fetchMultipleJokes(5) // Загружаем 5 шуток при первом открытии
+        if (!hasLoadedInitialFilters && !isLoading) {
+            val savedFilters = preferencesManager.getFilterPreferences()
+            viewModel.applyFilters(savedFilters)
+            hasLoadedInitialFilters = true
         }
     }
 
@@ -61,18 +91,57 @@ fun Screen1(
                 )
                 .padding(20.dp)
         ) {
-            Column {
-                Text(
-                    text = "😄 Шутки",
-                    fontSize = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White
-                )
-                Text(
-                    text = "${jokes.size} шуток",
-                    fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.9f)
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(
+                        text = "😄 Шутки",
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                    Text(
+                        text = "${jokes.size} шуток",
+                        fontSize = 14.sp,
+                        color = Color.White.copy(alpha = 0.9f)
+                    )
+                }
+                
+                // Кнопка фильтрации
+                Box {
+                    IconButton(
+                        onClick = {
+                            navController.navigate(Routes.FilterScreen.route)
+                        },
+                        modifier = Modifier
+                            .background(
+                                Color.White.copy(alpha = 0.2f),
+                                shape = CircleShape
+                            )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.FilterList,
+                            contentDescription = "Фильтры",
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    // Индикатор активных фильтров
+                    if (hasActiveFilters) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .size(8.dp)
+                                .background(
+                                    Color.Red,
+                                    shape = CircleShape
+                                )
+                        )
+                    }
+                }
             }
         }
 
@@ -182,13 +251,29 @@ fun Screen1(
                             contentPadding = PaddingValues(vertical = 8.dp)
                         ) {
                             itemsIndexed(jokes) { index, joke ->
+                                var showDialog by remember { mutableStateOf(false) }
+                                
                                 JokeItem(
                                     joke = joke,
                                     index = index,
                                     onJokeClick = {
                                         navController.navigate(Routes.JokeDetail.createRoute(index))
+                                    },
+                                    onLongPress = {
+                                        showDialog = true
                                     }
                                 )
+                                
+                                if (showDialog) {
+                                    AddToFavoritesDialog(
+                                        joke = joke,
+                                        onDismiss = { showDialog = false },
+                                        onConfirm = {
+                                            favoritesViewModel.addToFavorites(joke)
+                                            showDialog = false
+                                        }
+                                    )
+                                }
                             }
 
                             // Индикатор загрузки внизу списка
@@ -254,13 +339,16 @@ fun Screen1(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun JokeItem(joke: Joke, index: Int, onJokeClick: () -> Unit) {
+fun JokeItem(joke: JokeDomain, index: Int, onJokeClick: () -> Unit, onLongPress: () -> Unit = {}) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onJokeClick),
+            .combinedClickable(
+                onClick = onJokeClick,
+                onLongClick = onLongPress
+            ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 6.dp,
             pressedElevation = 2.dp
