@@ -9,6 +9,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -22,8 +24,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import com.example.hw_3.domain.model.JokeDomain
+import com.example.hw_3.presentation.viewmodel.FavoritesViewModel
+import com.example.hw_3.presentation.viewmodel.FavoritesViewModelFactory
 import com.example.hw_3.presentation.viewmodel.JokeViewModel
 import com.example.hw_3.ui.theme.JokePrimary
 import com.example.hw_3.ui.theme.JokeSecondary
@@ -72,6 +78,11 @@ fun JokeDetailScreen(
                             contentDescription = "Назад",
                             tint = JokePrimary
                         )
+                    }
+                },
+                actions = {
+                    if (joke != null) {
+                        FavoriteButton(joke = joke)
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -317,6 +328,31 @@ fun CenteredInfoRow(label: String, value: String) {
             style = MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+fun FavoriteButton(joke: JokeDomain) {
+    val context = LocalContext.current
+    val favoritesViewModel: FavoritesViewModel = viewModel(
+        factory = FavoritesViewModelFactory(context)
+    )
+    val isFavorite by favoritesViewModel.isFavorite(joke.id).collectAsState(initial = false)
+    
+    IconButton(
+        onClick = {
+            if (isFavorite) {
+                favoritesViewModel.removeFromFavorites(joke.id)
+            } else {
+                favoritesViewModel.addToFavorites(joke)
+            }
+        }
+    ) {
+        Icon(
+            imageVector = if (isFavorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+            contentDescription = if (isFavorite) "Удалить из избранного" else "Добавить в избранное",
+            tint = if (isFavorite) JokePrimary else MaterialTheme.colorScheme.onSurface
         )
     }
 }

@@ -1,5 +1,8 @@
 package com.example.hw_3.di
 
+import android.content.Context
+import com.example.hw_3.data.local.DatabaseProvider
+import com.example.hw_3.data.local.FavoriteJokeRepository
 import com.example.hw_3.data.repository.JokeRepositoryImpl
 import com.example.hw_3.domain.repository.JokeRepository
 import com.example.hw_3.domain.usecase.GetJokeByTypeUseCase
@@ -24,6 +27,12 @@ object AppModule {
 
     val getJokeByTypeUseCase: GetJokeByTypeUseCase by lazy {
         GetJokeByTypeUseCase(jokeRepository)
+    }
+    
+    // Создаем репозиторий для избранного
+    fun getFavoriteJokeRepository(context: Context): FavoriteJokeRepository {
+        val database = DatabaseProvider.getDatabase(context)
+        return FavoriteJokeRepository(database.favoriteJokeDao())
     }
 }
 

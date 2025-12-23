@@ -6,11 +6,14 @@ import com.example.hw_3.domain.model.JokeDomain
 // Mapper для преобразования DTO в Domain модель
 object JokeMapper {
     fun toDomain(dto: JokeDto): JokeDomain {
+        requireNotNull(dto.id) { "Joke ID cannot be null" }
+        requireNotNull(dto.setup) { "Joke setup cannot be null" }
+        requireNotNull(dto.punchline) { "Joke punchline cannot be null" }
         return JokeDomain(
-            id = dto.id,
+            id = dto.id!!,
             type = dto.type,
-            setup = dto.setup,
-            punchline = dto.punchline
+            setup = dto.setup!!,
+            punchline = dto.punchline!!
         )
     }
 
